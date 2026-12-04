@@ -29,6 +29,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const lastRead = f => (f.rereads && f.rereads.length ? f.rereads[f.rereads.length - 1] : f.date_read) || '';
+const byNewestCreated = (a, b) => (b.created_at || '').localeCompare(a.created_at || '');
 const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
 const pct = f => f.status === 'Read' ? 100 : f.word_count ? clamp(Math.round((f.words_read || 0) / f.word_count * 100), 0, 100) : 0;
 const wordsRead = f => f.status === 'Read' ? (f.word_count || 0) * (1 + (f.rereads || []).length) : (f.words_read || 0);
@@ -198,7 +199,8 @@ function renderDashboard() {
         ${f.date_read ? `<br><small>${esc(f.date_read)}</small>` : ''}
         <div class="mini-bar"><i style="width:${pct(f)}%"></i></div></div><small>${pct(f)}%</small></div>`).join('')
         : '<div class="empty">Nothing in progress. Set a fic to Reading to track it here.</div>';
-    const recent = [...fics].filter(f => lastRead(f)).sort((a, b) => lastRead(b).localeCompare(lastRead(a))).slice(0, 6);
+    const recent = fics.filter(f => lastRead(f))
+        .sort((a, b) => lastRead(b).localeCompare(lastRead(a)) || byNewestCreated(a, b)).slice(0, 6);
     $('dash-recent').innerHTML = recent.length ? recent.map(f => `<div class="mini">${editTitle(f)}<small>${esc(f.ship)} · ${esc(lastRead(f))}</small></div>`).join('')
         : '<div class="empty">No read dates yet.</div>';
 }
@@ -223,7 +225,10 @@ function visibleFics() {
         else if (k === 'word_count') r = (a.word_count || 0) - (b.word_count || 0);
         else if (k === 'rating') r = (RANK[a.rating] ?? 0) - (RANK[b.rating] ?? 0);
         else if (k === 'rereads') r = (a.rereads || []).length - (b.rereads || []).length;
-        else r = lastRead(a).localeCompare(lastRead(b));
+        else {
+            r = lastRead(a).localeCompare(lastRead(b));
+            if (!r) return byNewestCreated(a, b);
+        }
         return sort.dir === 'asc' ? r : -r;
     });
     return list;
@@ -319,7 +324,8 @@ function openModal(f, ship) {
     $('f-rating').value = f?.rating || 'N/A'; $('f-status').value = f?.status || 'Read';
     $('f-date').value = f ? (f.date_read || '') : today(); $('f-explicit').checked = !!f?.explicit;
     formTags = [...(f?.tags || [])]; formRereads = [...(f?.rereads || [])];
-    $('rereads-sec').hidden = !f; $('dup-warning').hidden = true; $('tag-search').value = '';
+    $('rereads-sec').hidden = !f; $('tag-search').value = '';
+    checkDuplicate();
     syncProg('words'); renderRereads(); renderModalTags(); $('modal').classList.add('active');
 }
 function syncProg(src) {
@@ -371,14 +377,24 @@ function normalizeLink(link) {
     const m = (link || '').match(/\/works\/(\d+)/);
     return m ? `https://archiveofourown.org/works/${m[1]}` : (link || '').trim();
 }
+function findDuplicateFic() {
+    const link = normalizeLink($('f-link').value);
+    return link ? fics.find(f => f.id !== editingId && normalizeLink(f.link) === link) : undefined;
+}
+
 function checkDuplicate() {
-    const l = normalizeLink($('f-link').value);
-    const dup = l && fics.some(f => f.link === l && f.id !== editingId);
-    $('dup-warning').hidden = !dup; $('fic-form').querySelector('[type=submit]').disabled = !!dup;
+    const match = findDuplicateFic();
+    $('dup-warning').hidden = !match;
+    $('dup-details').textContent = match
+        ? `This link matches “${match.title || 'Untitled'}” in ${match.ship || 'Misc'}.`
+        : '';
+    $('fic-form').querySelector('[type=submit]').disabled = Boolean(match);
+    return match;
 }
 
 async function onSubmit(e) {
     e.preventDefault();
+    if (checkDuplicate()) return;
     const status = $('f-status').value;
     const data = {
         ship: $('f-ship').value.trim(), title: $('f-title').value.trim(), link: normalizeLink($('f-link').value),
@@ -599,6 +615,10 @@ function bindEvents() {
         });
     }
     $('f-link').addEventListener('input', checkDuplicate);
+    $('dup-open').addEventListener('click', () => {
+        const match = checkDuplicate();
+        if (match) openModal(match);
+    });
     $('f-range').addEventListener('input', () => syncProg('range'));
     $('f-pct').addEventListener('input', () => syncProg('pct'));
     $('f-wordsread').addEventListener('input', () => syncProg('wordsread'));

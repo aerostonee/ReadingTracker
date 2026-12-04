@@ -236,7 +236,10 @@
                             <div class="fg"><label>AO3 link</label>
                                 <div class="row"><input type="url" id="f-link" required><button type="button" id="fetch-btn"
                                         class="btn primary">Fetch from AO3</button></div>
-                                <p id="dup-warning" class="warn" hidden>This fanfic is already in your tracker.</p>
+                                <div id="dup-warning" class="warn" hidden>
+                                    <p id="dup-details"></p>
+                                    <button id="dup-open" type="button" class="btn secondary">Open existing fanfic</button>
+                                </div>
                                 <small>Paste a link and fetch, or paste the page source below if fetching fails.</small>
                             </div>
                             <div class="fg"><label>AO3 page source</label>
@@ -378,8 +381,8 @@
     <div id="toast" class="toast" role="status"></div>
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="app.js?v=20261128-editor-size-reset"></script>
-    <script src="books.js?v=20261128-editor-size-reset"></script>
+    <script src="app.js?v=20261203-recent-read-order"></script>
+    <script src="books.js?v=20261203-recent-read-order"></script>
 </body>
 
 </html>

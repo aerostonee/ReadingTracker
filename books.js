@@ -35,12 +35,12 @@ const compact = n => new Intl.NumberFormat(undefined, { notation: 'compact', max
 const tile = (l, v) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`;
 const emptyMsg = t => `<div class="empty">${t}</div>`;
 
-const ficItem = f => ({ kind: 'Fic', id: f.id, title: f.title, sub: f.ship, status: f.status, p: pct(f), date: f.date_read || '' });
-const bookItem = b => ({ kind: 'Book', id: b.id, title: b.title, sub: b.author, status: b.status, p: bPct(b), date: b.date_read || '' });
+const ficItem = f => ({ kind: 'Fic', id: f.id, title: f.title, sub: f.ship, status: f.status, p: pct(f), date: f.date_read || '', created_at: f.created_at });
+const bookItem = b => ({ kind: 'Book', id: b.id, title: b.title, sub: b.author, status: b.status, p: bPct(b), date: b.date_read || '', created_at: b.created_at });
 const allItems = () => [...fics.map(ficItem), ...books.map(bookItem)];
 const kindTag = i => `<span class="kind ${i.kind.toLowerCase()}">${i.kind}</span>`;
 const itemTitle = i => `<button type="button" class="mini-title" data-open="${i.kind}:${esc(i.id)}">${esc(i.title || 'Untitled')}</button>`;
-const byDateDesc = (a, b) => b.date.localeCompare(a.date);
+const byDateDesc = (a, b) => b.date.localeCompare(a.date) || byNewestCreated(a, b);
 
 // ===== DATA =====
 async function loadBooks() {
@@ -141,7 +141,7 @@ function renderBooksDash() {
     $('bk-want').innerHTML = want.length ? want.map(b => `<div class="mini">${itemTitle(bookItem(b))}<small>${esc(b.author)}</small></div>`).join('')
         : emptyMsg('Your want-to-read list is empty.');
     const recent = books.filter(b => b.status === 'Read' && b.date_read)
-        .sort((a, b) => b.date_read.localeCompare(a.date_read))
+        .sort((a, b) => b.date_read.localeCompare(a.date_read) || byNewestCreated(a, b))
         .slice(0, Math.max(3, reading.length));
     $('bk-recent').innerHTML = recent.length ? recent.map(b => `<div class="mini">${itemTitle(bookItem(b))}<small>${esc(b.rating !== 'N/A' ? b.rating + ' · ' : '')}${esc(b.date_read)}</small></div>`).join('')
         : emptyMsg('No finished books yet.');
@@ -161,7 +161,10 @@ function visibleBooks() {
         if (k === 'title' || k === 'author') r = (a[k] || '').localeCompare(b[k] || '');
         else if (k === 'page_count') r = (a.page_count || 0) - (b.page_count || 0);
         else if (k === 'rating') r = (RANK[a.rating] ?? 0) - (RANK[b.rating] ?? 0);
-        else r = (a.date_read || '').localeCompare(b.date_read || '');
+        else {
+            r = (a.date_read || '').localeCompare(b.date_read || '');
+            if (!r) return byNewestCreated(a, b);
+        }
         return bsort.dir === 'asc' ? r : -r;
     });
     return list;
