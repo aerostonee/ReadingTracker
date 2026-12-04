@@ -933,6 +933,10 @@ input[type=range] {
     z-index: 9999
 }
 
+html[data-unlocked] .login-screen {
+    display: none
+}
+
 .login-card {
     background: var(--surface);
     border-radius: 14px;

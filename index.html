@@ -5,15 +5,24 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Reading Tracker</title>
+    <script>
+        try {
+            document.documentElement.dataset.theme = localStorage.getItem('theme') === 'dark' ? 'dark' : 'light';
+        } catch { }
+        try {
+            if (sessionStorage.getItem('site-auth') === 'true') document.documentElement.dataset.unlocked = '';
+        } catch { }
+        if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link
         href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Literata:opsz,wght@7..72,500;7..72,700&display=swap"
         rel="stylesheet">
-    <link rel="stylesheet" href="styles.css?v=20261128-overview-year">
+    <link rel="stylesheet" href="styles.css?v=20261203-restore-view">
     <link rel="shortcut icon" type="image/x-icon" href="favicon.ico">
 </head>
 
-<body>
+<body data-lib="overview">
     <div id="login-screen" class="login-screen">
         <div class="login-card">
             <h1>Reading Tracker</h1>
@@ -381,7 +390,7 @@
     <div id="toast" class="toast" role="status"></div>
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="app.js?v=20261203-recent-read-order"></script>
+    <script src="app.js?v=20261203-restore-view"></script>
     <script src="books.js?v=20261203-recent-read-order"></script>
 </body>
 

@@ -46,10 +46,22 @@ const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = se
 
 // ===== INIT =====
 document.addEventListener('DOMContentLoaded', () => {
-    const unlock = () => { $('login-screen').style.display = 'none'; $('app').style.display = 'block'; };
-    if (sessionStorage.getItem('site-auth') === 'true') unlock();
+    let savedView;
+    try { savedView = JSON.parse(sessionStorage.getItem('tracker-view')); } catch { }
+    let viewReady;
+    let viewVisible = false;
+    const unlock = async () => {
+        document.documentElement.dataset.unlocked = '';
+        await viewReady;
+        $('app').style.display = 'block';
+        window.scrollTo({ top: Math.max(0, Number(savedView?.scrollY) || 0), behavior: 'instant' });
+        viewVisible = true;
+    };
     const tryLogin = () => {
-        if ($('password-input').value === SITE_PASSWORD) { sessionStorage.setItem('site-auth', 'true'); unlock(); }
+        if ($('password-input').value === SITE_PASSWORD) {
+            try { sessionStorage.setItem('site-auth', 'true'); } catch { }
+            unlock();
+        }
         else { $('login-error').textContent = 'Incorrect password'; $('password-input').value = ''; $('password-input').focus(); }
     };
     $('login-btn').addEventListener('click', tryLogin);
@@ -64,7 +76,7 @@ document.addEventListener('DOMContentLoaded', () => {
         themeButton.setAttribute('aria-label', label);
         themeButton.title = label;
     };
-    setTheme(localStorage.getItem('theme') || 'light');
+    setTheme(document.documentElement.dataset.theme || 'light');
     themeButton.addEventListener('click', () => {
         const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
         setTheme(t);
@@ -77,7 +89,22 @@ document.addEventListener('DOMContentLoaded', () => {
         const savedShips = JSON.parse(localStorage.getItem('shipTabs'));
         if (Array.isArray(savedShips) && savedShips.every(ship => typeof ship === 'string')) ships = savedShips;
     } catch { }
-    buildNav(); bindEvents(); loadAll();
+    if (['overview', 'fics', 'books'].includes(savedView?.lib)) lib = savedView.lib;
+    if (['dashboard', 'manage-tags', 'Misc', ...ships].includes(savedView?.page)) page = savedView.page;
+    if (savedView?.bpage === 'library') bpage = 'library';
+    $('ov-this-year').setAttribute('aria-pressed', String(savedView?.thisYear === true));
+    bindEvents();
+    viewReady = loadAll().then(() => document.fonts?.ready);
+    if ('unlocked' in document.documentElement.dataset) unlock();
+    window.addEventListener('pagehide', () => {
+        if (!viewVisible) return;
+        try {
+            sessionStorage.setItem('tracker-view', JSON.stringify({
+                lib, page, bpage, scrollY: window.scrollY,
+                thisYear: $('ov-this-year').getAttribute('aria-pressed') === 'true',
+            }));
+        } catch { }
+    });
 });
 
 function fillSelect(sel, items, keepFirst) {
@@ -94,8 +121,8 @@ function buildNav() {
 
 async function loadAll() {
     const { data, error } = await sb.from('fanfics').select('*');
-    if (error) return toast('Could not load fanfics: ' + error.message, true);
-    fics = data || [];
+    if (error) toast('Could not load fanfics: ' + error.message, true);
+    else fics = data || [];
     await loadBooks();
     showLib(lib);
 }
